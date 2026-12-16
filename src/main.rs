@@ -3,16 +3,27 @@ mod engine;
 mod handlers;
 mod models;
 
-use axum::{http::Method, response::IntoResponse, routing::get, Json, Router};
+use axum::{
+    body::Body,
+    http::{HeaderValue, Method, Request},
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
+    routing::get,
+    Json, Router,
+};
 use serde::Serialize;
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::LazyLock;
+use std::time::Instant;
 use tower_http::{
     cors::{Any, CorsLayer},
     trace::TraceLayer,
 };
 use tracing::info;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
+
+static REQUEST_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 // Estructura que replica EndpointInfo de C++
 #[allow(dead_code)]
@@ -126,6 +137,53 @@ async fn health_handler() -> impl IntoResponse {
     Json(response_body)
 }
 
+// HTTP Interceptor middleware: attaches x-request-id and logs incoming request + outgoing response latency
+async fn http_interceptor(mut req: Request<Body>, next: Next) -> Response {
+    let start = Instant::now();
+    let method = req.method().clone();
+    let uri = req.uri().clone();
+
+    let req_id = req
+        .headers()
+        .get("x-request-id")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_owned)
+        .unwrap_or_else(|| {
+            let id = REQUEST_COUNTER.fetch_add(1, Ordering::Relaxed);
+            format!("req-{}", id)
+        });
+
+    if let Ok(header_val) = HeaderValue::from_str(&req_id) {
+        req.headers_mut().insert("x-request-id", header_val);
+    }
+
+    info!(
+        request_id = %req_id,
+        method = %method,
+        uri = %uri,
+        "--> Incoming HTTP request"
+    );
+
+    let mut res = next.run(req).await;
+    let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
+    let status = res.status();
+
+    if let Ok(header_val) = HeaderValue::from_str(&req_id) {
+        res.headers_mut().insert("x-request-id", header_val);
+    }
+
+    info!(
+        request_id = %req_id,
+        method = %method,
+        uri = %uri,
+        status = %status.as_u16(),
+        latency_ms = format_args!("{:.2}", elapsed_ms),
+        "<-- Outgoing HTTP response"
+    );
+
+    res
+}
+
 #[tokio::main]
 async fn main() {
     // Habilitar logging estructurado
@@ -187,6 +245,7 @@ async fn main() {
             ENDPOINT_DICTIONARY["SERVER_VERSION_ENDPOINT"].endpoint_name,
             get(handlers::get_server_version),
         )
+        .layer(middleware::from_fn(http_interceptor))
         .layer(cors)
         .layer(TraceLayer::new_for_http());
 
