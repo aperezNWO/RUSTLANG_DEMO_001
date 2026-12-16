@@ -13,15 +13,24 @@ git remote add origin https://github.com/aperezNWO/RUSTLANG_DEMO_001.git
 git push -u origin main
 
 //////////////////////////////////////////////////////
+// LINUX /UBUNTU SETUP
+//////////////////////////////////////////////////////
 
-:: 1. Initialize cargo project structure in your current directory
-## only for new projects.
-## cargo init .
+sudo apt update && sudo apt install -y build-essential curl ca-certificates pkg-config libssl-dev
+
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+
+source "$HOME/.cargo/env"
+
+rustup component add clippy rustfmt rust-analyzer
+rustup target add wasm32-unknown-unknown
 
 
+//////////////////////////////////////////////////////
+// WINDOWS SETUP
+//////////////////////////////////////////////////////
 
 :: 3. Run the development server
-
 
 ## powershell
 
@@ -57,9 +66,6 @@ rustc --version
 cargo --version
 
 
-////////////////////////////////////////////////////////////////////////////////////////////////
-
-
 # Recommended VS Code Extensions *************(AFTER SDK IS SET)*****************
 
 --[_] Rust-analyzer (Official language server for completion, syntax, and refactoring)
@@ -70,6 +76,19 @@ cargo --version
 
 
 ////////////////////////////////////////////////////////////////////////////////////////////////
+// SDK CHECK
+////////////////////////////////////////////////////////////////////////////////////////////////
+
+:: SDK CHECK
+source "$HOME/.cargo/env"
+rustc --version
+cargo --version
+rustup show
+
+:: Initialize cargo project structure in your current directory
+## only for new projects.
+## cargo init .
+
 
 # Check code for syntax errors without compiling
 ## a temp folder "target" is created aside "C:\Rust\" folder
@@ -77,11 +96,13 @@ cargo check
 
       Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.22s
 
+## Run locally in debug mode
+cargo run
+
 ## Build release binary locally
 cargo build --release
 
-## Run locally in debug mode
-cargo run
+
 
         D:\usuarios\pabloperez\dev\rust\RUST_DEMO_001>cargo run
         Compiling cfg-if v1.0.4
@@ -380,6 +401,7 @@ https://rust-ping-api-latest-6f34.onrender.com/ping
 
 git add *
 git commit -m "[Application RUST_DEMO_001] - v[1.0.0]" -m"1) health() endpoint"
+git commit -m "[Application RUST_DEMO_001] - v[1.0.1]" -m"1) http interceptor / log"
 git push
 git pull
 

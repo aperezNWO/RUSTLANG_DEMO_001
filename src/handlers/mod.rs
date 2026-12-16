@@ -148,6 +148,6 @@ pub async fn get_app_version(headers: HeaderMap) -> Json<AppVersionResponse> {
     let request_id = extract_request_id(&headers);
     info!(%request_id, "get_app_version() called.");
     Json(AppVersionResponse {
-        app_version: "1.0.0",
+        app_version: "1.0.1",
     })
 }
